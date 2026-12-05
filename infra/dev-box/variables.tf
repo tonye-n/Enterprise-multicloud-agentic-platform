@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "state_bucket_prefix" {
   description = "Prefix for the shared Terraform remote state S3 bucket"
   type        = string
-  default     = "gaa-mc-agentic-tfstate-eu2"
+  default     = "gaa-mc-agentic-tfstate-eu2-5516"
 }
 
 variable "instance_type" {
