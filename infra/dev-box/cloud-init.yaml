@@ -1,0 +1,132 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - lsb-release
+  - git
+  - jq
+  - unzip
+  - ripgrep
+  - fd-find
+  - tmux
+  - htop
+  - build-essential
+  - python3
+  - python3-pip
+  - python3-venv
+
+write_files:
+  - path: /home/ubuntu/.tmux.conf
+    owner: ubuntu:ubuntu
+    permissions: "0644"
+    content: |
+      # iPad-friendly tmux config: mouse scroll/select + high scrollback + fast escape
+      set -g mouse on
+      set -g history-limit 50000
+      set -sg escape-time 10
+      set -g base-index 1
+      setw -g pane-base-index 1
+      set -g renumber-windows on
+
+      # Keep Ctrl+b and also allow Ctrl+a as prefix
+      set -g prefix2 C-a
+      bind C-a send-prefix -2
+
+      # Quick splits and window cycling
+      bind | split-window -h -c "#{pane_current_path}"
+      bind - split-window -v -c "#{pane_current_path}"
+      bind r source-file ~/.tmux.conf \; display-message "tmux.conf reloaded"
+
+  - path: /home/ubuntu/.config/code-server/config.yaml
+    owner: ubuntu:ubuntu
+    permissions: "0600"
+    content: |
+      bind-addr: 0.0.0.0:8080
+      auth: password
+      password: "${code_server_password}"
+      cert: false
+
+  - path: /usr/local/bin/bootstrap-devbox.sh
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+
+      ARCH=$(dpkg --print-architecture) # amd64 or arm64
+
+      # 1. Git defaults
+      sudo -u ubuntu git config --global user.name "${git_user_name}"
+      sudo -u ubuntu git config --global user.email "${git_user_email}"
+      sudo -u ubuntu git config --global init.defaultBranch main
+      sudo -u ubuntu git config --global pull.rebase false
+
+      # 2. Tailscale (APT repo for Ubuntu 26.04 LTS Resolute)
+      . /etc/os-release
+      curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$${VERSION_CODENAME}.noarmor.gpg" | tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
+      curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$${VERSION_CODENAME}.tailscale-keyring.list" | tee /etc/apt/sources.list.d/tailscale.list >/dev/null
+      apt-get update -y
+      apt-get install -y tailscale
+      systemctl enable --now tailscaled
+      tailscale up --authkey="${tailscale_auth_key}" --hostname="ipad-cloud-workstation" --ssh
+
+      # 3. Docker Engine & Compose plugin
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      chmod a+r /etc/apt/keyrings/docker.asc
+      echo "deb [arch=$${ARCH} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $${VERSION_CODENAME} stable" | tee /etc/apt/sources.list.d/docker.list >/dev/null
+      apt-get update -y
+      apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      usermod -aG docker ubuntu
+
+      # 4. Terraform (HashiCorp APT repo)
+      curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+      echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $${VERSION_CODENAME} main" | tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
+      apt-get update -y
+      apt-get install -y terraform
+
+      # 5. AWS CLI v2
+      cd /tmp
+      if [ "$${ARCH}" = "arm64" ]; then
+        AWS_CLI_URL="https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip"
+      else
+        AWS_CLI_URL="https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+      fi
+      curl -fsSL "$${AWS_CLI_URL}" -o "awscliv2.zip"
+      unzip -q awscliv2.zip
+      ./aws/install --update
+      rm -rf awscliv2.zip aws
+
+      # 6. Google Cloud CLI (gcloud)
+      curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg | gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg
+      echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee /etc/apt/sources.list.d/google-cloud-sdk.list >/dev/null
+      apt-get update -y
+      apt-get install -y google-cloud-cli
+
+      # 7. Azure CLI (az)
+      curl -sLS https://aka.ms/InstallAzureCLIDeb | bash
+
+      # 8. uv (fast Python package/env manager for ADK & MCP servers)
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="/usr/local/bin" sh
+
+      # 9. Google Antigravity CLI (non-GUI terminal agent, installed for ubuntu user)
+      sudo -u ubuntu -H bash -lc 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
+      if ! grep -q 'HOME/.local/bin' /home/ubuntu/.bashrc; then
+        echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/ubuntu/.bashrc
+      fi
+
+      # 10. code-server (VS Code in browser)
+      curl -fsSL https://code-server.dev/install.sh | sh
+      systemctl enable --now code-server@ubuntu
+
+      # 11. Workspace directory
+      mkdir -p /home/ubuntu/workspace
+      chown -R ubuntu:ubuntu /home/ubuntu/workspace
+
+runcmd:
+  - /usr/local/bin/bootstrap-devbox.sh 2>&1 | tee /var/log/bootstrap-devbox.log
