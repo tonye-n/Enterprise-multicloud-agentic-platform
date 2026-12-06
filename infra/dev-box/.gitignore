@@ -1,0 +1,32 @@
+# Secrets & local variable overrides
+*.tfvars
+!*.tfvars.example
+.env
+.env.*
+*.pem
+*.key
+
+# Terraform / OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl.bak
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Python / uv / virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# OS & editor artifacts
+.DS_Store
+.idea/
+.vscode/

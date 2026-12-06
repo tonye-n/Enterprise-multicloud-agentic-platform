@@ -66,7 +66,7 @@ write_files:
       sudo -u ubuntu git config --global init.defaultBranch main
       sudo -u ubuntu git config --global pull.rebase false
 
-      # 2. Tailscale (APT repo for Ubuntu 26.04 LTS Resolute)
+      # 2. Tailscale (APT repo for Ubuntu)
       . /etc/os-release
       curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$${VERSION_CODENAME}.noarmor.gpg" | tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
       curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/$${VERSION_CODENAME}.tailscale-keyring.list" | tee /etc/apt/sources.list.d/tailscale.list >/dev/null
@@ -116,9 +116,12 @@ write_files:
 
       # 9. Google Antigravity CLI (non-GUI terminal agent, installed for ubuntu user)
       sudo -u ubuntu -H bash -lc 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
-      if ! grep -q 'HOME/.local/bin' /home/ubuntu/.bashrc; then
-        echo 'export PATH="$HOME/.local/bin:$PATH"' >> /home/ubuntu/.bashrc
-      fi
+      for rc_file in /home/ubuntu/.bashrc /home/ubuntu/.profile; do
+        if [ -f "$${rc_file}" ] && ! grep -q 'HOME/.local/bin' "$${rc_file}"; then
+          echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$${rc_file}"
+        fi
+      done
+      chown ubuntu:ubuntu /home/ubuntu/.bashrc /home/ubuntu/.profile 2>/dev/null || true
 
       # 10. code-server (VS Code in browser)
       curl -fsSL https://code-server.dev/install.sh | sh

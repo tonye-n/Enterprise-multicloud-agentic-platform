@@ -5,11 +5,11 @@
 #         `terraform init -migrate-state`
 
 terraform {
-  # backend "s3" {
-  #   bucket       = "<YOUR_UNIQUE_STATE_BUCKET_NAME>"
-  #   key          = "dev-box/terraform.tfstate"
-  #   region       = "eu-west-2"
-  #   encrypt      = true
-  #   use_lockfile = true
-  # }
+  backend "s3" {
+    bucket       = "gaa-mc-agentic-tfstate-eu2-5516-28029b76"
+    key          = "dev-box/terraform.tfstate"
+    region       = "eu-west-2"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
